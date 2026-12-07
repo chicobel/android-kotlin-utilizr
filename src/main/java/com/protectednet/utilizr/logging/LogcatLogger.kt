@@ -8,7 +8,10 @@ import java.io.File
 import java.io.IOException
 import java.lang.Exception
 import java.text.SimpleDateFormat
-import java.util.*
+import java.util.Date
+import java.util.Locale
+import java.util.Timer
+import java.util.TimerTask
 
 
 object LogcatLogger {
@@ -85,18 +88,28 @@ object LogcatLogger {
         Log.d("flushLogs", "found ${files.size} log files")
         val fileAgeThreshold = if (BuildConfig.DEBUG) 1 * 60 * 1000L else 12 * 60 * 60 * 1000L
         val fileSizeThreshold = if (BuildConfig.DEBUG) 400 * 1000L else 10 * 1000 * 1000L
+        val activePath = logFile?.path
+        var deletedActiveLogFile = false
         if (files != null && files.isNotEmpty())
             for (f in files) {
                 try {//delete the file if..
+                    val isActiveFile = f.path == activePath
                     if (f.path != logFile?.path // file is not today's log file or..
                         || System.currentTimeMillis() - f.lastModified() > fileAgeThreshold//over 6hrs
                         || f.length() > fileSizeThreshold //file is too big
-                    )
-                        f.delete()
+                    ) {
+                        if (f.delete() && isActiveFile) {
+                            deletedActiveLogFile = true
+                        }
+                    }
                 } catch (e: Exception) {
                     Log.e("DeleteLog", e.message ?: "")
                 }
             }
+        if (deletedActiveLogFile && isLogging) {
+            stop()
+            start()
+        }
     }
 
     private fun start() {
